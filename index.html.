@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Калькулятор + Валюты</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body {
+      background: #0f1115;
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #1c1f26;
+      padding: 4px;
+      border-radius: 14px;
+    }
+    .tab {
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: #9aa0a6;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: #2d3340;
+      color: #fff;
+    }
+    .panel { display: none; flex: 1; flex-direction: column; justify-content: flex-end; gap: 12px; }
+    .panel.active { display: flex; }
+
+    /* Калькулятор */
+    .display {
+      text-align: right;
+      padding: 20px 12px;
+      min-height: 120px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      word-break: break-all;
+    }
+    #history { font-size: 20px; color: #888; min-height: 28px; }
+    #result { font-size: 52px; font-weight: 300; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .btn {
+      height: 74px;
+      border-radius: 20px;
+      border: none;
+      font-size: 26px;
+      color: #fff;
+      background: #1c1f26;
+      cursor: pointer;
+    }
+    .btn:active { opacity: 0.6; }
+    .op { background: #2d3340; color: #4fc3f7; }
+    .fn { background: #252932; color: #ff8a65; }
+    .eq { background: #4fc3f7; color: #0f1115; font-weight: bold; }
+    .zero { grid-column: span 2; }
+
+    /* Конвертер */
+    .fx-panel { justify-content: flex-start; gap: 14px; padding-top: 8px; }
+    .card {
+      background: #1c1f26;
+      padding: 16px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row { display: flex; gap: 10px; align-items: center; }
+    select, input[type="number"] {
+      background: #252932;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 20px;
+      outline: none;
+    }
+    select { width: 110px; font-weight: 600; }
+    input[type="number"] { flex: 1; text-align: right; min-width: 0; }
+    .swap {
+      align-self: center;
+      background: #2d3340;
+      color: #4fc3f7;
+      border: none;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      font-size: 22px;
+      cursor: pointer;
+    }
+    #fx-status {
+      font-size: 13px;
+      color: #888;
+      text-align: center;
+    }
+    #fx-rate {
+      font-size: 18px;
+      color: #4fc3f7;
+      text-align: center;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('calc', this)">Калькулятор</button>
+      <button class="tab" onclick="switchTab('fx', this)">Валюты</button>
+    </div>
+
+    <!-- Калькулятор -->
+    <div id="calc" class="panel active">
+      <div class="display">
+        <div id="history"></div>
+        <div id="result">0</div>
+      </div>
+      <div class="grid">
+        <button class="btn fn" onclick="clearAll()">C</button>
+        <button class="btn fn" onclick="backspace()">⌫</button>
+        <button class="btn op" onclick="append('%')">%</button>
+        <button class="btn op" onclick="append('/')">÷</button>
+
+        <button class="btn" onclick="append('7')">7</button>
+        <button class="btn" onclick="append('8')">8</button>
+        <button class="btn" onclick="append('9')">9</button>
+        <button class="btn op" onclick="append('*')">×</button>
+
+        <button class="btn" onclick="append('4')">4</button>
+        <button class="btn" onclick="append('5')">5</button>
+        <button class="btn" onclick="append('6')">6</button>
+        <button class="btn op" onclick="append('-')">−</button>
+
+        <button class="btn" onclick="append('1')">1</button>
+        <button class="btn" onclick="append('2')">2</button>
+        <button class="btn" onclick="append('3')">3</button>
+        <button class="btn op" onclick="append('+')">+</button>
+
+        <button class="btn zero" onclick="append('0')">0</button>
+        <button class="btn" onclick="append('.')">,</button>
+        <button class="btn eq" onclick="calculate()">=</button>
+      </div>
+    </div>
+
+    <!-- Конвертер валют -->
+    <div id="fx" class="panel fx-panel">
+      <div class="card">
+        <div class="row">
+          <select id="fromCurr" onchange="loadRates()"></select>
+          <input id="fromAmount" type="number" inputmode="decimal" value="100" oninput="convert()">
+        </div>
+      </div>
+
+      <button class="swap" onclick="swapCurr()">⇅</button>
+
+      <div class="card">
+        <div class="row">
+          <select id="toCurr" onchange="convert()"></select>
+          <input id="toAmount" type="number" readonly>
+        </div>
+      </div>
+
+      <div id="fx-rate">Загрузка курса...</div>
+      <div id="fx-status"></div>
+    </div>
+  </div>
+
+  <script>
+    // Переключение вкладок
+    function switchTab(id, el) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      el.classList.add('active');
+      if (id === 'fx' && !Object.keys(rates).length) loadRates();
+    }
+
+    // Логика калькулятора
+    const resultEl = document.getElementById('result');
+    const historyEl = document.getElementById('history');
+    let expr = '';
+
+    function update() {
+      resultEl.textContent = expr
+        .replace(/\*/g, '×')
+        .replace(/\//g, '÷')
+        .replace(/\./g, ',') || '0';
+    }
+    function append(val) {
+      if (val === '.' && expr.split(/[\+\-\*\/]/).pop().includes('.')) return;
+      expr += val;
+      update();
+    }
+    function clearAll() { expr = ''; historyEl.textContent = ''; update(); }
+    function backspace() { expr = expr.slice(0, -1); update(); }
+    function calculate() {
+      if (!expr) return;
+      try {
+        const sanitized = expr.replace(/%/g, '/100');
+        const res = Function('"use strict";return (' + sanitized + ')')();
+        if (!Number.isFinite(res)) throw new Error('err');
+        historyEl.textContent = resultEl.textContent + ' =';
+        expr = String(Number(res.toFixed(10)));
+        update();
+      } catch {
+        resultEl.textContent = 'Ошибка';
+        expr = '';
+      }
+    }
+
+    // Логика конвертера валют
+    const currencies = ['USD', 'EUR', 'RUB', 'ARS', 'AMD', 'GEL', 'KZT', 'TRY', 'GBP', 'CNY'];
+    const fromSel = document.getElementById('fromCurr');
+    const toSel = document.getElementById('toCurr');
+    const fromInput = document.getElementById('fromAmount');
+    const toInput = document.getElementById('toAmount');
+    const rateEl = document.getElementById('fx-rate');
+    const statusEl = document.getElementById('fx-status');
+    let rates = {};
+
+    currencies.forEach(c => {
+      fromSel.add(new Option(c, c));
+      toSel.add(new Option(c, c));
+    });
+    fromSel.value = 'USD';
+    toSel.value = 'AMD';
+
+    async function loadRates() {
+      const base = fromSel.value;
+      rateEl.textContent = 'Загрузка...';
+      try {
+        const res = await fetch(`https://open.er-api.com/v6/latest/${base}`);
+        const data = await res.json();
+        if (data.result !== 'success') throw new Error('api');
+        rates = data.rates;
+        statusEl.textContent = `Обновлено: ${new Date().toLocaleTimeString('ru-RU')}`;
+        convert();
+      } catch {
+        rateEl.textContent = 'Нет сети или ошибка API';
+        statusEl.textContent = 'Проверь интернет и попробуй снова';
+      }
+    }
+
+    function convert() {
+      const to = toSel.value;
+      const amount = parseFloat(fromInput.value);
+      if (!rates[to] || isNaN(amount)) {
+        toInput.value = '';
+        return;
+      }
+      const r = rates[to];
+      toInput.value = (amount * r).toFixed(2);
+      rateEl.textContent = `1 ${fromSel.value} = ${r.toFixed(4)} ${to}`;
+    }
+
+    function swapCurr() {
+      const tmp = fromSel.value;
+      fromSel.value = toSel.value;
+      toSel.value = tmp;
+      loadRates();
+    }
+  </script>
+</body>
+</html>
